@@ -1,0 +1,41 @@
+# dependencies
+node_modules/
+
+# env files
+.env
+.env.local
+.env.*.local
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# coverage
+coverage/
+.nyc_output/
+
+# build outputs
+dist/
+build/
+
+# cache
+.cache/
+.eslintcache
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+
+# VS Code workspace state
+.vscode/*.code-workspace

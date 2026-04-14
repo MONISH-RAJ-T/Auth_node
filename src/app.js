@@ -1,0 +1,29 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
+const routes = require('./routes');
+const { authRateLimiter } = require('./middleware/rateLimiter');
+const { notFoundHandler, errorHandler } = require('./middleware/error.middleware');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+app.use(morgan('dev'));
+
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'Service is healthy'
+  });
+});
+
+app.use('/api/auth', authRateLimiter);
+app.use('/api', routes);
+
+app.use(notFoundHandler);
+app.use(errorHandler);
+
+module.exports = app;
