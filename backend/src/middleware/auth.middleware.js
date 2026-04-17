@@ -1,5 +1,6 @@
 const { verifyAccessToken } = require('../config/jwt.config');
 const { ApiError } = require('./error.middleware');
+const { isAccessTokenBlacklisted } = require('../database/queries/auth.queries');
 
 function extractBearerToken(req) {
   const header = req.headers.authorization || '';
@@ -12,40 +13,30 @@ function extractBearerToken(req) {
   return token;
 }
 
-function authenticate(req, res, next) {
+async function authenticate(req, res, next) {
   const token = extractBearerToken(req);
   if (!token) {
     return next(new ApiError(401, 'Authorization token is required'));
   }
 
   try {
+    const blacklisted = await isAccessTokenBlacklisted(token);
+    if (blacklisted) {
+      return next(new ApiError(401, 'Access token is blacklisted'));
+    }
+
     const decoded = verifyAccessToken(token);
     req.auth = {
       userId: decoded.sub,
       email: decoded.email,
-      role: decoded.role
+      username: decoded.username
     };
     return next();
-  } catch (error) {
+  } catch {
     return next(new ApiError(401, 'Invalid or expired access token'));
   }
 }
 
-function authorizeRoles(...roles) {
-  return (req, res, next) => {
-    if (!req.auth || !req.auth.role) {
-      return next(new ApiError(401, 'Unauthorized'));
-    }
-
-    if (!roles.includes(req.auth.role)) {
-      return next(new ApiError(403, 'Insufficient role permissions'));
-    }
-
-    return next();
-  };
-}
-
 module.exports = {
-  authenticate,
-  authorizeRoles
+  authenticate
 };

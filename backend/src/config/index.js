@@ -10,8 +10,6 @@ const requiredEnv = [
   'JWT_ACCESS_SECRET',
   'JWT_REFRESH_SECRET',
   'JWT_RESET_SECRET',
-  'SUPER_ADMIN_EMAIL',
-  'SUPER_ADMIN_PASSWORD',
   'SMTP_HOST',
   'SMTP_PORT',
   'SMTP_USER',
@@ -40,11 +38,6 @@ const config = {
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN || '15m',
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
     resetExpiresIn: process.env.JWT_RESET_EXPIRES_IN || '10m'
-  },
-  superAdmin: {
-    email: process.env.SUPER_ADMIN_EMAIL.trim().toLowerCase(),
-    password: process.env.SUPER_ADMIN_PASSWORD,
-    fullName: process.env.SUPER_ADMIN_FULL_NAME || 'Super Admin'
   },
   smtp: {
     host: process.env.SMTP_HOST,
