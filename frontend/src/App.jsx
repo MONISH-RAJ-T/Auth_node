@@ -41,13 +41,12 @@ export default function App() {
   });
 
   const [otpForm, setOtpForm] = useState({
-    userId: '',
+    email: '',
     otp: ''
   });
 
   const [forgotForm, setForgotForm] = useState({
     email: '',
-    userId: '',
     otp: '',
     resetToken: '',
     newPassword: '',
@@ -109,9 +108,8 @@ export default function App() {
 
   async function handleSignup() {
     await run(async () => {
-      const data = await api.register(signupForm);
-      const userId = data.userId || '';
-      setOtpForm((prev) => ({ ...prev, userId }));
+      await api.register(signupForm);
+      setOtpForm((prev) => ({ ...prev, email: signupForm.email }));
       setOtpResendAvailableAt(Date.now() + 5 * 60 * 1000);
       notify('success', 'Signup successful. OTP sent to your email. Verify now.');
       setPage(PAGE.OTP_VERIFY);
@@ -120,7 +118,20 @@ export default function App() {
 
   async function handleVerifyOtp() {
     await run(async () => {
-      await api.verifyOtp(otpForm);
+      const email = String(otpForm.email || '').trim();
+      const otp = String(otpForm.otp || '').trim();
+
+      if (!email) {
+        notify('error', 'Email is required to verify OTP.');
+        return;
+      }
+
+      if (!/^\d{6}$/.test(otp)) {
+        notify('error', 'OTP must be exactly 6 digits.');
+        return;
+      }
+
+      await api.verifyOtp({ email, otp });
       notify('success', 'Email verified. You can login now.');
       setPage(PAGE.AUTH);
     });
@@ -128,7 +139,7 @@ export default function App() {
 
   async function handleResendRegisterOtp() {
     await run(async () => {
-      await api.resendOtp({ userId: otpForm.userId, type: 'register' });
+      await api.resendOtp({ email: otpForm.email, type: 'register' });
       setOtpResendAvailableAt(Date.now() + 5 * 60 * 1000);
       notify('success', 'New OTP sent. Check your email.');
     });
@@ -157,39 +168,27 @@ export default function App() {
 
   async function handleSendForgotOtp() {
     await run(async () => {
-      const data = await api.forgotPassword({ email: forgotForm.email });
-
-      if (!data.userId) {
-        setForgotForm((prev) => ({
-          ...prev,
-          userId: '',
-          otp: '',
-          resetToken: ''
-        }));
-        notify('warning', 'Email not found or OTP not issued for this address. Check email and try again.');
-        return;
-      }
+      await api.forgotPassword({ email: forgotForm.email });
 
       setForgotForm((prev) => ({
         ...prev,
-        userId: data.userId,
         otp: '',
         resetToken: ''
       }));
       setForgotResendAvailableAt(Date.now() + 5 * 60 * 1000);
-      notify('success', `OTP sent. Use this userId for verify step: ${data.userId}`);
+      notify('success', 'OTP sent if email exists. Enter the correct user ID and OTP to continue.');
     });
   }
 
   async function handleResendForgotOtp() {
     await run(async () => {
-      const userId = String(forgotForm.userId || '').trim();
-      if (!userId) {
-        notify('error', 'User ID is required to resend forgot OTP.');
+      const email = String(forgotForm.email || '').trim();
+      if (!email) {
+        notify('error', 'Email is required to resend forgot OTP.');
         return;
       }
 
-      await api.resendOtp({ userId, type: 'forgot-password' });
+      await api.resendOtp({ email, type: 'forgot-password' });
       setForgotResendAvailableAt(Date.now() + 5 * 60 * 1000);
       notify('success', 'Forgot-password OTP resent.');
     });
@@ -197,11 +196,11 @@ export default function App() {
 
   async function handleVerifyForgotOtp() {
     await run(async () => {
-      const userId = String(forgotForm.userId || '').trim();
+      const email = String(forgotForm.email || '').trim();
       const otp = String(forgotForm.otp || '').trim();
 
-      if (!userId) {
-        notify('error', 'User ID is required. First click Send OTP.');
+      if (!email) {
+        notify('error', 'Email is required. First enter email and click Send OTP.');
         return;
       }
 
@@ -210,7 +209,7 @@ export default function App() {
         return;
       }
 
-      const data = await api.verifyForgotOtp({ userId, otp });
+      const data = await api.verifyForgotOtp({ email, otp });
       setForgotForm((prev) => ({ ...prev, resetToken: data.resetToken || '' }));
       notify('success', 'OTP verified for reset. You can now set new password.');
     });
@@ -383,10 +382,10 @@ export default function App() {
 
           <Stack spacing={1.5}>
             <TextField
-              label="User ID"
+              label="Email"
               fullWidth
-              value={otpForm.userId}
-              onChange={(e) => onOtp('userId', e.target.value)}
+              value={otpForm.email}
+              onChange={(e) => onOtp('email', e.target.value)}
             />
             <TextField
               label="OTP"
@@ -446,12 +445,6 @@ export default function App() {
             <Divider />
 
             <Typography variant="subtitle2">Step 2: Verify OTP</Typography>
-            <TextField
-              label="User ID"
-              fullWidth
-              value={forgotForm.userId}
-              onChange={(e) => onForgot('userId', e.target.value)}
-            />
             <TextField
               label="OTP"
               fullWidth
