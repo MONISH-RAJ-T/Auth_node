@@ -11,6 +11,7 @@ Request Payload:
 {
   "username": "john_doe",
   "email": "john@example.com",
+  "phoneNumber": "+919876543210",
   "password": "Pass@1234",
   "confirmPassword": "Pass@1234"
 }
@@ -20,8 +21,7 @@ Success Response (201):
 ```json
 {
   "success": true,
-  "message": "OTP sent to your email",
-  "userId": "uuid-here"
+  "message": "OTP sent to your email"
 }
 ```
 
@@ -31,7 +31,7 @@ Auth Required: No
 Request Payload:
 ```json
 {
-  "userId": "uuid-here",
+  "email": "john@example.com",
   "otp": "847291"
 }
 ```
@@ -50,7 +50,7 @@ Auth Required: No
 Request Payload:
 ```json
 {
-  "userId": "uuid-here",
+  "email": "john@example.com",
   "type": "register"
 }
 ```
@@ -144,12 +144,9 @@ Success Response (200):
 ```json
 {
   "success": true,
-  "message": "OTP sent if email exists",
-  "userId": "uuid-here"
+  "message": "OTP sent if email exists"
 }
 ```
-
-Note: userId may be null if the email is not found.
 
 ## 8) POST /api/auth/verify-forgot-otp
 Auth Required: No
@@ -157,7 +154,7 @@ Auth Required: No
 Request Payload:
 ```json
 {
-  "userId": "uuid-here",
+  "email": "john@example.com",
   "otp": "382910"
 }
 ```
@@ -217,3 +214,17 @@ For validation or service errors, API returns:
   "errors": null
 }
 ```
+
+## Security Rules Implemented
+
+1. OTP wrong-attempt limit:
+- Max 5 wrong OTP attempts.
+- After limit is reached, OTP is invalidated and endpoint returns 429.
+
+2. Login attempt lockout:
+- Tracked by IP + email.
+- 5 failed attempts in 15 minutes returns 429.
+- Counter clears on successful login.
+
+3. Password history check:
+- Prevents reusing last 3 passwords during reset.
