@@ -18,12 +18,12 @@ const loginSchema = z.object({
 });
 
 const verifyOtpSchema = z.object({
-  userId: z.string().uuid(),
+  email: emailSchema,
   otp: z.string().regex(/^\d{6}$/)
 });
 
 const resendOtpSchema = z.object({
-  userId: z.string().uuid(),
+  email: emailSchema,
   type: z.enum([OTP_TYPES.REGISTER, OTP_TYPES.FORGOT_PASSWORD])
 });
 
@@ -32,7 +32,7 @@ const forgotPasswordSchema = z.object({
 });
 
 const verifyForgotOtpSchema = z.object({
-  userId: z.string().uuid(),
+  email: emailSchema,
   otp: z.string().regex(/^\d{6}$/)
 });
 

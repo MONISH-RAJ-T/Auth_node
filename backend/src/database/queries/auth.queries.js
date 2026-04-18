@@ -52,16 +52,16 @@ async function incrementStoreValue(key, ttlSeconds) {
   return current;
 }
 
-function otpKey(type, userId) {
-  return `otp:${type}:${userId}`;
+function otpKey(type, email) {
+  return `otp:${type}:${String(email).toLowerCase()}`;
 }
 
-function otpAttemptKey(userId) {
-  return `otp:attempts:${userId}`;
+function otpAttemptKey(email) {
+  return `otp:attempts:${String(email).toLowerCase()}`;
 }
 
-function otpResendKey(userId) {
-  return `otp:resend:${userId}`;
+function otpResendKey(email) {
+  return `otp:resend:${String(email).toLowerCase()}`;
 }
 
 function refreshKey(userId) {
@@ -80,28 +80,28 @@ function loginAttemptsKey(ip, email) {
   return `login:attempts:${ip}:${email.toLowerCase()}`;
 }
 
-async function saveOtp({ userId, type, otpHash, ttlSeconds }) {
-  await setStoreValue(otpKey(type, userId), otpHash, ttlSeconds);
+async function saveOtp({ email, type, otpHash, ttlSeconds }) {
+  await setStoreValue(otpKey(type, email), otpHash, ttlSeconds);
 }
 
-async function getOtpHash({ userId, type }) {
-  return getStoreValue(otpKey(type, userId));
+async function getOtpHash({ email, type }) {
+  return getStoreValue(otpKey(type, email));
 }
 
-async function deleteOtp({ userId, type }) {
-  await deleteStoreValue(otpKey(type, userId));
+async function deleteOtp({ email, type }) {
+  await deleteStoreValue(otpKey(type, email));
 }
 
-async function incrementOtpAttempts(userId) {
-  return incrementStoreValue(otpAttemptKey(userId), 15 * 60);
+async function incrementOtpAttempts(email) {
+  return incrementStoreValue(otpAttemptKey(email), 15 * 60);
 }
 
-async function clearOtpAttempts(userId) {
-  await deleteStoreValue(otpAttemptKey(userId));
+async function clearOtpAttempts(email) {
+  await deleteStoreValue(otpAttemptKey(email));
 }
 
-async function incrementOtpResendCount(userId) {
-  return incrementStoreValue(otpResendKey(userId), 15 * 60);
+async function incrementOtpResendCount(email) {
+  return incrementStoreValue(otpResendKey(email), 15 * 60);
 }
 
 async function saveRefreshTokenHash({ userId, refreshTokenHash, ttlSeconds }) {

@@ -99,6 +99,46 @@ function decodeJwtExp(accessToken) {
   }
 }
 
+async function getAuthPasswordHistory(userId) {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+  if (error) {
+    logger.warn('Failed to read auth user metadata for password history', {
+      userId,
+      error: error.message
+    });
+    return [];
+  }
+
+  const history = data?.user?.user_metadata?.password_history;
+  return Array.isArray(history) ? history.filter((item) => typeof item === 'string' && item.length > 0) : [];
+}
+
+async function setAuthPasswordHistory(userId, nextHistory) {
+  const { data, error } = await supabaseAdmin.auth.admin.getUserById(userId);
+  if (error) {
+    logger.warn('Failed to read auth user metadata before password history update', {
+      userId,
+      error: error.message
+    });
+    return;
+  }
+
+  const existingMetadata = data?.user?.user_metadata || {};
+  const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+    user_metadata: {
+      ...existingMetadata,
+      password_history: nextHistory
+    }
+  });
+
+  if (updateError) {
+    logger.warn('Failed to persist password history metadata', {
+      userId,
+      error: updateError.message
+    });
+  }
+}
+
 async function createAuthUser({ email, password, username, phoneNumber }) {
   const { data, error } = await supabaseAdmin.auth.admin.createUser({
     email: email.toLowerCase(),
@@ -121,12 +161,12 @@ async function createAuthUser({ email, password, username, phoneNumber }) {
   return data.user;
 }
 
-async function sendOtpByType({ userId, email, type }) {
+async function sendOtpByType({ email, type }) {
   const otp = generateOtp(6);
   const purpose = type === OTP_TYPES.REGISTER ? 'signup_verification' : 'forgot_password';
 
   await saveOtp({
-    userId,
+    email,
     type,
     otpHash: hashValue(otp),
     ttlSeconds: 5 * 60
@@ -166,54 +206,51 @@ async function register({ username, email, phoneNumber, password, confirmPasswor
   });
 
   await sendOtpByType({
-    userId: authUser.id,
     email,
     type: OTP_TYPES.REGISTER
   });
 
-  return {
-    userId: authUser.id
-  };
+  return { sent: true };
 }
 
-async function verifyOtp({ userId, otp }) {
-  const user = await getUserById(userId);
+async function verifyOtp({ email, otp }) {
+  const user = await getUserByEmail(email);
   if (!user) {
     throw new ApiError(404, 'User not found');
   }
 
-  const otpHash = await getOtpHash({ userId, type: OTP_TYPES.REGISTER });
+  const otpHash = await getOtpHash({ email, type: OTP_TYPES.REGISTER });
   if (!otpHash) {
     throw new ApiError(410, 'OTP is invalid or expired');
   }
 
   if (!compareHash(otp, otpHash)) {
-    const attempts = await incrementOtpAttempts(userId);
+    const attempts = await incrementOtpAttempts(email);
     if (attempts >= 5) {
-      await deleteOtp({ userId, type: OTP_TYPES.REGISTER });
-      await clearOtpAttempts(userId);
+      await deleteOtp({ email, type: OTP_TYPES.REGISTER });
+      await clearOtpAttempts(email);
       throw new ApiError(429, 'Maximum OTP attempts exceeded. Request a new OTP.');
     }
 
     throw new ApiError(401, 'Invalid OTP');
   }
 
-  await updateUserById(userId, {
+  await updateUserById(user.id, {
     status: USER_STATUS.ACTIVE,
     is_active: true
   });
 
-  await deleteOtp({ userId, type: OTP_TYPES.REGISTER });
-  await clearOtpAttempts(userId);
+  await deleteOtp({ email, type: OTP_TYPES.REGISTER });
+  await clearOtpAttempts(email);
 }
 
-async function resendOtp({ userId, type }) {
-  const user = await getUserById(userId);
+async function resendOtp({ email, type }) {
+  const user = await getUserByEmail(email);
   if (!user) {
     throw new ApiError(404, 'User not found');
   }
 
-  const resendCount = await incrementOtpResendCount(userId);
+  const resendCount = await incrementOtpResendCount(email);
   if (resendCount > 3) {
     throw new ApiError(429, 'Maximum resend attempts exceeded. Please wait 15 minutes.');
   }
@@ -223,7 +260,6 @@ async function resendOtp({ userId, type }) {
   }
 
   await sendOtpByType({
-    userId,
     email: user.email,
     type
   });
@@ -339,51 +375,46 @@ async function forgotPassword({ email }) {
   const user = await getUserByEmail(email);
 
   if (!user) {
-    return {
-      userId: null
-    };
+    return { sent: false };
   }
 
   await sendOtpByType({
-    userId: user.id,
     email: user.email,
     type: OTP_TYPES.FORGOT_PASSWORD
   });
 
-  return {
-    userId: user.id
-  };
+  return { sent: true };
 }
 
-async function verifyForgotOtp({ userId, otp }) {
-  const user = await getUserById(userId);
+async function verifyForgotOtp({ email, otp }) {
+  const user = await getUserByEmail(email);
   if (!user) {
     throw new ApiError(404, 'User not found');
   }
 
-  const otpHash = await getOtpHash({ userId, type: OTP_TYPES.FORGOT_PASSWORD });
+  const otpHash = await getOtpHash({ email, type: OTP_TYPES.FORGOT_PASSWORD });
   if (!otpHash) {
     throw new ApiError(410, 'OTP is invalid or expired');
   }
 
   if (!compareHash(otp, otpHash)) {
-    const attempts = await incrementOtpAttempts(userId);
+    const attempts = await incrementOtpAttempts(email);
     if (attempts >= 5) {
-      await deleteOtp({ userId, type: OTP_TYPES.FORGOT_PASSWORD });
-      await clearOtpAttempts(userId);
+      await deleteOtp({ email, type: OTP_TYPES.FORGOT_PASSWORD });
+      await clearOtpAttempts(email);
       throw new ApiError(429, 'Maximum OTP attempts exceeded. Request a new OTP.');
     }
 
     throw new ApiError(401, 'Invalid OTP');
   }
 
-  await deleteOtp({ userId, type: OTP_TYPES.FORGOT_PASSWORD });
-  await clearOtpAttempts(userId);
+  await deleteOtp({ email, type: OTP_TYPES.FORGOT_PASSWORD });
+  await clearOtpAttempts(email);
 
   const resetToken = crypto.randomUUID();
   await savePasswordResetToken({
     resetToken,
-    userId,
+    userId: user.id,
     ttlSeconds: 10 * 60
   });
 
@@ -407,7 +438,7 @@ async function resetPassword({ resetToken, newPassword, confirmPassword }) {
     throw new ApiError(404, 'User not found');
   }
 
-  const passwordHistory = Array.isArray(user.password_history) ? user.password_history : [];
+  const passwordHistory = await getAuthPasswordHistory(user.id);
   const newPasswordHash = hashValue(newPassword);
 
   if (passwordHistory.includes(newPasswordHash)) {
@@ -423,19 +454,7 @@ async function resetPassword({ resetToken, newPassword, confirmPassword }) {
   }
 
   const nextHistory = [newPasswordHash, ...passwordHistory].slice(0, 3);
-  try {
-    await updateUserById(user.id, {
-      password_history: nextHistory
-    });
-  } catch (error) {
-    const message = String(error.message || '').toLowerCase();
-    const missingHistoryColumn = message.includes('password_history') || message.includes('schema cache');
-    const nonSingleResult = message.includes('single json object') || message.includes('cannot coerce');
-
-    if (!missingHistoryColumn && !nonSingleResult) {
-      throw error;
-    }
-  }
+  await setAuthPasswordHistory(user.id, nextHistory);
 
   await deletePasswordResetToken(resetToken);
   await deleteRefreshToken(user.id);

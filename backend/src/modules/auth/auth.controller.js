@@ -53,12 +53,11 @@ function clearRefreshTokenCookie(res) {
 }
 
 const register = asyncHandler(async (req, res) => {
-  const data = await authService.register(req.body);
+  await authService.register(req.body);
 
   return res.status(201).json({
     success: true,
-    message: 'OTP sent to your email',
-    userId: data.userId
+    message: 'OTP sent to your email'
   });
 });
 
@@ -126,12 +125,11 @@ const logout = asyncHandler(async (req, res) => {
 });
 
 const forgotPassword = asyncHandler(async (req, res) => {
-  const data = await authService.forgotPassword(req.body);
+  await authService.forgotPassword(req.body);
 
   return res.status(200).json({
     success: true,
-    message: 'OTP sent if email exists',
-    userId: data.userId
+    message: 'OTP sent if email exists'
   });
 });
 
